@@ -67,7 +67,7 @@ def main():
         sys.exit("IMGDATA marker not found in outline — is this a deck-studio outline template?")
     injected = "/*IMGDATA*/ const IMGDATA = {\n" + ",\n".join(entries) + "\n}; /*/IMGDATA*/"
     html = IMGDATA_BLOCK.sub(lambda _: injected, html, count=1)
-    html = html.replace("setMode('web');", "setMode('image');")
+    html = html.replace("let viewMode='web';", "let viewMode='image';")
 
     out = args.out or re.sub(r"\.html?$", "", args.outline) + "-图片版.html"
     with open(out, "w", encoding="utf-8") as f:

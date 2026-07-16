@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Derive deck.json from an outline HTML (the single source of truth for TEXT).
 
-Each <section class="slide" data-id data-layout ...> becomes one deck slide whose
+Each <section class="page" data-id data-layout ...> becomes one deck slide whose
 gpt-image-2 prompt = [STYLE block built from #deck-config] + [layout formula filled
 with the section's Chinese phrases]. Text lives ONLY in the HTML; deck.json is derived
 and must never be hand-edited — re-run this after editing the outline.
@@ -179,6 +179,15 @@ KNOWN = SPECIAL | {"bullets", "points", "stats", "chips", "steps", "flow", "card
                    "persona", "content"}
 
 
+def infer_layout(sec):
+    classes = sec.get("class", [])
+    if "finale" in classes:
+        return "back-cover"
+    if "divi" in classes:
+        return "divider"
+    return "content"
+
+
 def text_of(node, selector):
     el = node.select_one(selector)
     return el.get_text(" ", strip=True) if el else ""
@@ -187,7 +196,7 @@ def text_of(node, selector):
 def parse_outline(html_path):
     soup = BeautifulSoup(open(html_path, encoding="utf-8").read(), "html.parser")
     cfg_tag = soup.select_one("#deck-config")
-    cfg = json.loads(cfg_tag.string) if cfg_tag and cfg_tag.string else {}
+    cfg = json.loads(cfg_tag.get_text()) if cfg_tag else {}
     style = cfg.get("style", {})
     scene = style.get("scene_domain", "an upscale modern interior at golden hour")
     size = cfg.get("size", "3840x2160")
@@ -197,20 +206,21 @@ def parse_outline(html_path):
                  else "the darker gradient side")
 
     slides, ids, unknown = [], [], []
-    sections = soup.select("section.slide")
+    sections = soup.select("section.page")
     if not sections:
-        sys.exit("no <section class=\"slide\"> found in " + html_path)
+        sys.exit("no <section class=\"page\"> found in " + html_path)
 
     for i, sec in enumerate(sections):
         sid = sec.get("data-id") or ("S%02d" % (i + 1))
-        layout = (sec.get("data-layout") or "content").strip()
-        kicker = (sec.get("data-kicker") or "").strip()
+        layout = (sec.get("data-layout") or infer_layout(sec)).strip()
+        kicker = (sec.get("data-kicker") or text_of(sec, ".kick")
+                  or sec.get("data-ch", "")).strip()
         bg = (sec.get("data-bg") or scene).strip()
         photo = (sec.get("data-photo") or "").strip()
-        title = text_of(sec, ".title")
-        sub = text_of(sec, ".sub")
-        items = [li.get_text(" ", strip=True)
-                 for li in sec.select("ul.items li, .items li")]
+        title = (sec.get("data-title") or text_of(sec, ".title, h1, h2")).strip()
+        sub = (sec.get("data-sub") or "").strip()
+        items = [x.strip() for x in (sec.get("data-sum") or "").split(" / ")
+                 if x.strip()]
 
         if layout not in KNOWN:
             unknown.append("%s:%s" % (sid, layout))

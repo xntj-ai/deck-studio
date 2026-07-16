@@ -5,11 +5,11 @@ description: 从零到成品的 PPT 生产全流程——先访谈补全信息(�
 
 # Deck Studio — 从访谈到纯图 PPT 的全流程
 
-一条产线四阶段：**访谈补全 → 网页大纲定稿 → 派生 → 生图装配**。中间态是一份白底黑字、可反复改的网页大纲，它是**文字的唯一权威源**；`deck.json` 由它派生、永不手改。每页最终 = 一张 gpt-image-2 直接生成的 4K 整图（中文排版画进画面），按序贴进 16:9 PPTX。
+一条产线四阶段：**访谈补全 → 网页大纲定稿 → 派生 → 生图装配**。中间态是一份设计过的网页大纲查看器（白底黑字·卡片墙 + 灯箱 + 讲稿层），逐页用内建版式 class 手排；它是**文字的唯一权威源**：网页版文字活在手排的富 HTML 里，纯图版 prompt 的文字来自同一 section 的 `data-title`/`data-sum`。`deck.json` 由它派生、永不手改。每页最终 = 一张 gpt-image-2 直接生成的 4K 整图（中文排版画进画面），按序贴进 16:9 PPTX。
 
 ## 硬性纪律（先读，每条都是返工换来的）
 
-1. **文字唯一权威源**：文字只活在大纲 HTML 里。`deck.json` 是 `outline_to_deck.py` 的派生产物，**永不手改**（个别页 prompt 微调是例外，见 outline-schema §5）。改文字 = 改大纲 → 重派生 → 只重生变动页。这消灭了"内容存两份、改一处漏一处"的坑。
+1. **文字唯一权威源**：文字只活在大纲 HTML 的 `<section class="page">` 里——网页版文字在手排的富 HTML 中，纯图版 prompt 的文字来自同一 section 的 `data-title`/`data-sum`（同处手写、不分家）。`deck.json` 是 `outline_to_deck.py` 的派生产物，**永不手改**（个别页 prompt 微调是例外，见 outline-schema §6）。改文字 = 改大纲 → 重派生 → 只重生变动页。这消灭了"内容存两份、改一处漏一处"的坑。
 2. **定稿闸门**：文字没在网页大纲里 100% 冻结（用户逐页确认），**绝不进生图**。4K 一张 120–140s + 计费，返工代价高——闸门是省钱省时的关键。
 3. **样张门**：批量前必须 `--only` 先出 1–2 张代表页（1 张信息密内容页 + 1 张分隔/人物页）给用户确认。"高级感/简洁/纯图"这类词有歧义，样张是唯一消歧手段；新风格（非黑金默认）不可跳。
 4. **改动永远单页增量**：错字/换图用 `--only <id> --force`，永不整片重跑。
@@ -34,11 +34,11 @@ cd <workdir> && uv venv .venv && VIRTUAL_ENV=.venv uv pip install requests pillo
 
 ## 阶段② 网页大纲母版 → 文字定稿（闸门）
 
-拷 `assets/outline-template.html` 到工作目录当大纲，按规划表逐页填：
-- 顶部 `#deck-config` 填 title/size/风格槽位（`style` 槽位见 [prompt-cookbook.md](references/prompt-cookbook.md) §7）。
-- 每页一个 `<section class="slide" data-id data-layout …>`，文字写进 `.title/.sub/ul.items`。属性与版式键见 [references/outline-schema.md](references/outline-schema.md)。
+拷 `assets/outline-template.html` 到工作目录当大纲（一套白底黑字 viewer：卡片墙 + 灯箱 + 讲稿层，chrome 内建勿动），按规划表逐页手排：
+- 顶部 `#deck-config` 填 title/size/风格槽位（`style` 只驱动纯图版，见 [prompt-cookbook.md](references/prompt-cookbook.md) §7）。
+- 每页一个 `<section class="page" data-id data-ch data-title data-sum …>`：用模板**内建版式 class** 手排设计页（`.kick`/`.stats`/`.pts`/`.two`/`.ladder`/… 见 [outline-schema.md](references/outline-schema.md) §5），可选 `<div class="pnotes">` 写讲稿。同步把该页要进纯图版的文字凝进 `data-title`/`data-sum`。属性、版式 class、版式键、派生映射全见 [outline-schema.md](references/outline-schema.md)。
 
-把大纲给用户在浏览器打开（网页版=白底黑字工作稿），**逐页改文字到满意**。这一步不碰生图。文字冻结 = 过闸门。
+把大纲给用户在浏览器打开（网页版=白底黑字工作稿，卡片墙点开进灯箱逐页看），**逐页改文字/版式到满意**。这一步不碰生图。文字冻结 = 过闸门。
 
 ## 阶段③ 派生 deck.json
 
@@ -76,7 +76,7 @@ python <skill>/scripts/inline_html.py deck.json outline.html               # 自
 ## 参考文件
 
 - [references/interview.md](references/interview.md) — 阶段①访谈清单 + 主线结构模板
-- [references/outline-schema.md](references/outline-schema.md) — 大纲 `<section data-*>` 结构 + 版式键表 + 派生规则
+- [references/outline-schema.md](references/outline-schema.md) — 大纲 `<section class="page" data-*>` 结构 + 内建版式 class + 版式键表 + 派生映射
 - [references/prompt-cookbook.md](references/prompt-cookbook.md) — STYLE 块 / 版式公式 / 锁脸模板 / 换风格 / 文字规则
 - [references/pitfalls.md](references/pitfalls.md) — 规则出处、API 约束、唯一权威源纪律、体积与红线
 - `assets/outline-template.html` — 大纲母版（拷走填内容）

@@ -1,7 +1,7 @@
 # Prompt Cookbook — 每页 prompt 由脚本派生的公式书
 
-deck-studio 里**每页 prompt 不是手写的**，是 `outline_to_deck.py` 从大纲 HTML 派生的：
-`prompt = build_style(deck-config.style) + [该 data-layout 的英文公式](填入 title/sub/items/bg/kicker)`。
+deck-studio 里**每页 prompt 不是手写的**，是 `outline_to_deck.py` 从大纲 HTML 每个 `section.page` 派生的：
+`prompt = build_style(deck-config.style) + [该 data-layout 的英文公式]`，填入 title(`data-title`) / items(`data-sum` 按 ` / ` 拆) / sub(`data-sub`) / kicker(`data-kicker`/`.kick`/`data-ch`) / bg(`data-bg`)。
 你只拧两个旋钮：(a) 每页 `<section data-layout>` 键，(b) deck-config `style` 槽位。本文件解释脚本实现的公式、旋钮怎么调、以及什么时候例外地手改单页 `deck.json`。
 
 > **双写点**：内容文字是单源（只在大纲 HTML），但**公式骨架是文档↔脚本双写** —— 改任何公式必须同时改本文件与 `scripts/outline_to_deck.py`，否则文档失真。以下英文句式全部照抄脚本现有实现。
@@ -19,7 +19,7 @@ deck-studio 里**每页 prompt 不是手写的**，是 `outline_to_deck.py` 从�
 
 ## 1. STYLE 全局块
 
-`build_style(style, size)` 每页自动拼在 prompt 开头，你**只填 deck-config.style 槽位**，不手写这段。dark 模式产出（实战过验的默认风格，黑金 editorial）：
+`build_style(style, size)` 每页自动拼在 prompt 开头，你**只填 deck-config.style 槽位**，不手写这段。它**只驱动纯图版图像，不动网页版 CSS**（网页版皮肤固定在模板：暖纸 `#fcfbf8` + 朱砂红 `#c0392b`）。母版现在预填 dedao 风格（dark + 朱砂红 `#c0392b` + 电影感实拍纪实）；下面这段是**槽位留空时的脚本 fallback 产出**（黑金 editorial，warm gold）：
 
 ```
 Ultra-premium 16:9 editorial keynote slide, {size}, ART-DIRECTED like a high-end brand campaign deck — NOT a plain text-on-a-flat-color slide. A softly-lit cinematic background photograph (gently out of focus) gives the page atmosphere and depth, with an elegant dark gradient overlay (deeper where text sits) for legibility. Sophisticated layered, asymmetric composition, clear visual hierarchy, generous breathing room. Typography: refined MEDIUM-WEIGHT clean modern sans-serif Chinese with standard square (方块字) proportions — elegant and clearly readable, but NOT oversized and NOT heavy/bold; a small letter-spaced kicker, a medium title, small body text. warm gold (#c79a5b) thin hairline rules and small tasteful accents. brass accents, gentle bokeh for material atmosphere. Cohesive, expensive, magazine-quality. Render every Chinese character and number correctly and crisply. 
@@ -43,7 +43,7 @@ Background: {data-bg}. The text sits over {text_side}. [Small {accent_name} kick
 ```
 
 - `{text_side}` 随 `mode` 变：dark = `the darker gradient side`，light = `the softly shaded side`（与 §1 的渐变方向一致）。
-- `kicker` 段仅在 `data-kicker` 非空时出现；`title` 段仅在有 `.title` 时出现；`caption` 段仅在有 `.sub` 时出现。
+- `kicker` 段在 kicker（`data-kicker`/`.kick`/`data-ch` 任一）非空时出现（几乎总在）；`title` 段仅在 title（`data-title` 或 h1/h2）非空时出现；`caption` 段仅在 `data-sub` 非空时出现。
 - 结尾 LOCK 句每页恒带，锁字号字重。
 - kicker 用 `accent_name`（如 warm gold），不带 hex。
 
@@ -65,7 +65,7 @@ Background: {data-bg}. The text sits over {text_side}. [Small {accent_name} kick
 
 ## 4. 内容页版式词汇表（build_content body）
 
-`data-layout` 选键规则：特殊页型先按 §3；其余按"内容形态"选下表。body 句式里 `'…'` = `<li>` 文本逐字（脚本 `q()` 加单引号，直引号 `'` 会被换成 `'`）。`{N}` = 条目数英文词（One…Six，>6 用数字）；`{accent}` = accent_name。
+`data-layout` 选键规则：特殊页型先按 §3；其余按"内容形态"选下表。body 句式里 `'…'` = `data-sum` 按 ` / ` 拆出的每条逐字（脚本 `q()` 加单引号，直引号 `'` 会被换成 `'`）。`{N}` = 条目数英文词（One…Six，>6 用数字）；`{accent}` = accent_name。
 
 | key | 渲染成 | 脚本 body 句式骨架 |
 |---|---|---|
@@ -94,7 +94,7 @@ Background: {data-bg}. The text sits over {text_side}. [Small {accent_name} kick
 
 ## 6. 真人锁脸页（kol 版式）
 
-大纲里 `data-layout="kol"` + `data-photo="assets/name.jpg"`，脚本对该页走 `/images/edits`（multipart 传照片）。字段映射：`data-bg`→动作场景、`data-kicker`→标签、`.title`→姓名、`.sub`→身份一句话、`items[0]`→专属 slogan。脚本 `build_special` kol 分支产出（`{clean}` = dark 时 `clean and dark`、light 时 `clean and bright`）：
+大纲里 `data-layout="kol"` + `data-photo="assets/name.jpg"`，脚本对该页走 `/images/edits`（multipart 传照片）。字段映射：`data-bg`→动作场景、`data-kicker`→标签、`data-title`→姓名、`data-sub`→身份一句话、`data-sum` 首条(`items[0]`)→专属 slogan。脚本 `build_special` kol 分支产出（`{clean}` = dark 时 `clean and dark`、light 时 `clean and bright`）：
 
 ```
 Keep the EXACT face, identity and likeness of the person in the provided photo — preserve their recognizable facial features, age and hairstyle precisely. Re-create THIS SAME PERSON in a premium cinematic 16:9 brand key-visual photograph, set in {data-bg}; soft flattering light, moody, photorealistic editorial quality. Place the person on the RIGHT half; keep the LEFT half {clean}. In that clean area render refined modern sans-serif Chinese text with STANDARD SQUARE character proportions (each character fits a 1:1 square box — natural 方块字, NOT condensed, NOT stretched, NOT italic) and a REGULAR/MEDIUM weight (NOT bold): a small letter-spaced {accent} tag '{kicker}' at top; a medium-large white title '{姓名}'; a small grey line '{身份}'; a {accent} slogan '{slogan}'. Make the type MEDIUM-LARGE and clearly prominent while keeping REGULAR/MEDIUM weight and square proportions. Render every Chinese character correctly and crisply. No watermark, no extra logos, no extra people, no caricature.
@@ -110,22 +110,22 @@ Keep the EXACT face, identity and likeness of the person in the provided photo �
 
 **不可变项**（烧进 `build_style`，不改脚本就动不了，也不该动）：ART-DIRECTED 声明 / cinematic 背景照 + 渐变压字区 / asymmetric + breathing room / MEDIUM-WEIGHT · NOT oversized · NOT heavy/bold · 方块字 / `Render every Chinese character…crisply` / kicker·title·body 三级字阶。
 
-**可变槽位**（只改 `deck-config.style`，重跑 `outline_to_deck.py` 即生效）：
+**可变槽位**（只改 `deck-config.style`，重跑 `outline_to_deck.py` 即生效）。**母版预填 dedao 风格**（`mode: dark` + `accent 朱砂红 #c0392b` + `scene_domain` 电影感实拍 + `material` 暖光纪实/film grain + `tone_words` premium, documentary-quality）；下表末列是**槽位留空时的脚本 fallback**（黑金 warm gold）：
 
-| 槽位 | 作用 | 默认（过验） | 换风格示例 |
+| 槽位 | 作用 | 脚本 fallback（槽留空时） | 换风格示例 |
 |---|---|---|---|
 | `mode` | 整体明暗 | `dark` | `light`：BRIGHT 背景 + soft bright gradient + deep charcoal 字 |
-| `accent_name` + `accent_hex` | 强调色（hairline/tag/连接线） | `warm gold` / `#c79a5b` | `electric blue`/`#3b82f6`、`terracotta orange`/`#c2542b`、`jade green`/`#2f7d5d`，hex 必给 |
-| `scene_domain` | 全局主场景（无 data-bg 页的 fallback） | `an upscale modern interior at golden hour` | 科技 `sleek data center, glowing interfaces`；制造 `precision factory floor, robotic arms`；金融 `glass skyline office at dusk`；医疗 `clean bright lab, soft daylight` |
-| `tone_words` | STYLE 收尾语气词 | `expensive, magazine-quality` | `warm, human, documentary-quality` / `precise, engineered, architectural` |
-| `material` | 材质氛围（拼进 STYLE `… for material atmosphere.`；留空则整句省略） | `brass accents, gentle bokeh` | 科技 `glass and brushed metal, subtle circuit glow`；人文 `linen, wood grain, morning light` |
+| `accent_name` + `accent_hex` | 强调色（hairline/tag/连接线） | `warm gold` / `#c79a5b` | 母版 `vermilion red`/`#c0392b`；也可 `electric blue`/`#3b82f6`、`jade green`/`#2f7d5d`，hex 必给 |
+| `scene_domain` | 全局主场景（无 data-bg 页的 fallback） | `an upscale modern interior at golden hour` | 母版 电影感实拍；科技 `sleek data center, glowing interfaces`；制造 `precision factory floor, robotic arms`；金融 `glass skyline office at dusk` |
+| `tone_words` | STYLE 收尾语气词 | `expensive, magazine-quality` | 母版 `premium, documentary-quality`；`precise, engineered, architectural` |
+| `material` | 材质氛围（拼进 STYLE `… for material atmosphere.`；留空则整句省略） | `brass accents, gentle bokeh` | 母版 `warm documentary light, gentle film grain`；科技 `glass and brushed metal, subtle circuit glow` |
 
-**只有黑金 dark 域是实战过验的**；任何新配色/新域/light 模式都是同公式外推——样张门（先出 1–2 张给用户确认，见 pitfalls）不可跳过，light 模式样张阶段重点看文字可读性。
+**黑金 dark 与 dedao 朱砂红 dark 两域是实战过验的**；其它新配色/新域/light 模式都是同公式外推——样张门（先出 1–2 张给用户确认，见 pitfalls）不可跳过，light 模式样张阶段重点看文字可读性。
 
 ## 8. 文字渲染规则
 
-- 要出现在画面里的中文/数字，只写进大纲的 `.title` / `.sub` / `<li>`；脚本 `q()` 自动加英文单引号进 prompt，模型只画引号内的字。
-- 每条 `<li>` ≤ 12 字左右，标签式；长句拆成 `'主短语 — 副短语'` 结构（cards/table 版式尤其）。
+- 要出现在画面里的中文/数字，只写进大纲的 `data-title` / `data-sub` / `data-sum`（按 ` / ` 分条）；脚本 `q()` 自动加英文单引号进 prompt，模型只画引号内的字。（网页版富 HTML 里的文字不进纯图版 prompt。）
+- `data-sum` 每条 ≤ 12 字左右，标签式；长句拆成 `'主短语 — 副短语'` 结构（cards/table 版式尤其）。
 - 数字符号照抄（`-8.5%`、`>90%`、`≈`、`CR5`）；生成后**必逐页校对**——中文渲染强但非 100%，错字页只重出该单页（`gen_deck.py --only <id> --force`）。
 - kicker 中英混排（`市场洞察 · MARKET`）是风格记号，整套统一。
 - 不要指望模型自由发挥文案：大纲里没写的字就不该出现，出现了多余文字算废页。

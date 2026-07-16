@@ -14,7 +14,7 @@ provenance：本文纪律来自一份返工三轮才过验的纯图 deck，动�
 
 ## 1. 唯一权威源纪律
 
-**文字只活在大纲 HTML（`.title` / `.sub` / `<li>`）；`deck.json` 是 `outline_to_deck.py` 的派生物，永不手改。** 改字流程：
+**文字只活在大纲 HTML 的 `<section class="page">`（网页版=手排富 HTML，纯图版=同 section 的 `data-title`/`data-sum`）；`deck.json` 是 `outline_to_deck.py` 的派生物，永不手改。** 改字流程：
 
 ```
 改大纲 HTML 那一页的文字/属性
