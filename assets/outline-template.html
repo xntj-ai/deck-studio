@@ -1,0 +1,200 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大纲母版 — Deck Studio</title>
+
+<!-- ============================================================
+  DECK CONFIG — deck 级配置的唯一权威源。outline_to_deck.py 读这里。
+  改尺寸/画质/并发/风格槽位都改这里，不要散落到别处。
+  style 槽位含义见 references/prompt-cookbook.md §7。
+============================================================ -->
+<script type="application/json" id="deck-config">
+{
+  "title": "示例 Deck 标题",
+  "size": "3840x2160",
+  "quality": "high",
+  "workers": 6,
+  "style": {
+    "mode": "dark",
+    "accent_name": "warm gold",
+    "accent_hex": "#c79a5b",
+    "scene_domain": "an upscale modern interior at golden hour",
+    "material": "brass accents, gentle bokeh",
+    "tone_words": "expensive, magazine-quality"
+  }
+}
+</script>
+
+<style>
+  :root { --ink:#1a1a1a; --muted:#6b7280; --line:#e5e7eb; --tag:#8a6d3b; --bg:#ffffff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#f4f5f7; color:var(--ink);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+
+  /* 顶部工具条 */
+  .bar { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:16px;
+    padding:10px 20px; background:rgba(255,255,255,.92); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line); }
+  .bar .title { font-weight:600; font-size:15px; }
+  .bar .count { color:var(--muted); font-size:13px; }
+  .bar .spacer { flex:1; }
+  .modetab { border:1px solid var(--line); background:#fff; color:var(--muted);
+    padding:6px 14px; border-radius:999px; font-size:13px; cursor:pointer; }
+  .modetab.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+
+  /* 页容器 */
+  .deck { max-width:1080px; margin:0 auto; padding:28px 20px 120px; }
+  .slide { position:relative; background:var(--bg); border:1px solid var(--line);
+    border-radius:14px; margin:22px 0; padding:40px 44px; scroll-margin-top:70px;
+    box-shadow:0 1px 3px rgba(0,0,0,.04); }
+  .slide .idx { position:absolute; top:16px; right:20px; font-size:12px; color:#c4c8cf;
+    font-variant-numeric:tabular-nums; }
+  .slide .badge { display:inline-block; font-size:11px; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--tag); border:1px solid #e8ddc3;
+    background:#faf6ec; padding:2px 9px; border-radius:6px; margin-bottom:14px; }
+  .slide .kicker { font-size:12px; letter-spacing:.14em; color:var(--muted);
+    text-transform:uppercase; margin:0 0 8px; }
+  .slide .title { font-size:30px; font-weight:650; line-height:1.25; margin:0 0 10px; }
+  .slide .sub { font-size:15px; color:var(--muted); margin:0 0 18px; }
+  .slide ul.items { margin:14px 0 0; padding-left:0; list-style:none; }
+  .slide ul.items li { padding:9px 0 9px 20px; border-top:1px solid #f0f1f3;
+    font-size:16px; line-height:1.5; position:relative; }
+  .slide ul.items li:before { content:"—"; position:absolute; left:0; color:var(--tag); }
+  .slide .bg { margin-top:20px; font-size:12px; color:#9aa0a8; font-style:italic; }
+  .slide .bg:before { content:"🎬 背景 "; font-style:normal; }
+  .slide .photo { margin-top:10px; font-size:12px; color:#9aa0a8; }
+  .slide .photo:before { content:"🧑 锁脸照 "; }
+
+  /* 纯图模式 */
+  .slide .imgwrap { display:none; }
+  .slide .imgwrap img { width:100%; aspect-ratio:16/9; object-fit:cover;
+    border-radius:8px; display:block; background:#111; }
+  body.mode-image .slide { padding:0; border:none; background:transparent; box-shadow:none; }
+  body.mode-image .slide > :not(.imgwrap):not(.idx) { display:none; }
+  body.mode-image .slide .imgwrap { display:block; }
+  body.mode-image .slide .idx { top:8px; right:12px; color:#fff; text-shadow:0 1px 3px #000; }
+
+  @media print {
+    .bar { display:none; } body { background:#fff; }
+    .slide { break-inside:avoid; page-break-inside:avoid; box-shadow:none; }
+  }
+</style>
+
+<div class="bar">
+  <span class="title" id="deckTitle">大纲母版</span>
+  <span class="count" id="deckCount"></span>
+  <span class="spacer"></span>
+  <button class="modetab on" data-mode="web">网页版</button>
+  <button class="modetab" data-mode="image">纯图版</button>
+</div>
+
+<div class="deck" id="deck">
+
+  <!-- ========== 每页 = 一个 <section class="slide">。删掉下面示例，按你的内容照抄结构。 ==========
+    必填属性：
+      data-id      唯一页 id（S01/S02…，决定页序与图片文件名 pptimg/<id>.png）
+      data-layout  版式键（见 references/outline-schema.md 版式表）
+    可选属性：
+      data-kicker  小标签（"市场洞察 · MARKET"，中英混排是记号）
+      data-bg      本页背景场景（英文，会原样进 prompt；不填则用全局 scene_domain）
+      data-photo   锁脸照相对路径（如 assets/name.jpg），仅人物页需要
+    内部内容（文字唯一权威源，改文字只改这里）：
+      <h2 class="title">   页主标题 / 主张（≤14 字）
+      <p class="sub">      副标题 / 注解（可选）
+      <ul class="items"><li>…  每条一个短语，可用 '值 — 说明' 结构（可选）
+  -->
+
+  <section class="slide" data-id="S01" data-layout="cover"
+           data-bg="a hero establishing scene, rich warm bokeh">
+    <h2 class="title">示例主标题</h2>
+    <p class="sub">副题 · 品牌 · 2026</p>
+  </section>
+
+  <section class="slide" data-id="S02" data-layout="divider"
+           data-kicker="① 第一章 · 定位">
+    <h2 class="title">章节标语放这里</h2>
+  </section>
+
+  <section class="slide" data-id="S03" data-layout="stats"
+           data-kicker="市场洞察 · MARKET"
+           data-bg="a product shelf, softly out of focus">
+    <h2 class="title">三个核心数据</h2>
+    <p class="sub">数据来源：示例白皮书 2026</p>
+    <ul class="items">
+      <li>1613亿 — 品类规模 同比-8.5%</li>
+      <li>78% — 高端占比</li>
+      <li>CR5 ≈ 62.8% — 集中度</li>
+    </ul>
+  </section>
+
+  <section class="slide" data-id="S04" data-layout="bullets"
+           data-kicker="核心主张 · CORE">
+    <h2 class="title">三点论述示例</h2>
+    <ul class="items">
+      <li>第一点，一句话讲清</li>
+      <li>第二点，一句话讲清</li>
+      <li>第三点，一句话讲清</li>
+    </ul>
+  </section>
+
+  <section class="slide" data-id="K01" data-layout="kol"
+           data-kicker="嘉宾 · GUEST"
+           data-bg="an upscale studio at golden hour"
+           data-photo="assets/person.jpg">
+    <h2 class="title">姓名</h2>
+    <p class="sub">身份一句话</p>
+    <ul class="items"><li>专属 slogan</li></ul>
+  </section>
+
+</div>
+
+<script>
+  // 图片来源：默认从 pptimg/<id>.png 读；inline_html.py 会把 IMGDATA 注入成 data-URI 自包含。
+  /*IMGDATA*/ const IMGDATA = null; /*/IMGDATA*/
+  const imgSrc = id => (IMGDATA && IMGDATA[id]) ? IMGDATA[id] : 'pptimg/' + id + '.png';
+
+  const cfg = JSON.parse(document.getElementById('deck-config').textContent || '{}');
+  if (cfg.title) { document.getElementById('deckTitle').textContent = cfg.title;
+                   document.title = cfg.title + ' — 大纲'; }
+
+  const slides = [...document.querySelectorAll('.slide')];
+  document.getElementById('deckCount').textContent = slides.length + ' 页';
+  slides.forEach((s, i) => {
+    const id = s.dataset.id || ('S' + String(i + 1).padStart(2, '0'));
+    const idx = document.createElement('span'); idx.className = 'idx';
+    idx.textContent = (i + 1) + ' / ' + slides.length + '  ·  ' + id;
+    s.prepend(idx);
+    if (s.dataset.layout) { const b = document.createElement('span'); b.className = 'badge';
+      b.textContent = s.dataset.layout; s.querySelector('.idx').after(b); }
+    if (s.dataset.bg) { const d = document.createElement('div'); d.className = 'bg';
+      d.textContent = s.dataset.bg; s.appendChild(d); }
+    if (s.dataset.photo) { const d = document.createElement('div'); d.className = 'photo';
+      d.textContent = s.dataset.photo; s.appendChild(d); }
+    const wrap = document.createElement('div'); wrap.className = 'imgwrap';
+    const img = document.createElement('img'); img.loading = 'lazy'; img.alt = id;
+    img.dataset.src = imgSrc(id); wrap.appendChild(img); s.appendChild(wrap);
+  });
+
+  let mode = 'web';
+  function setMode(m) {
+    mode = m; document.body.className = 'mode-' + m;
+    document.querySelectorAll('.modetab').forEach(t =>
+      t.classList.toggle('on', t.dataset.mode === m));
+    if (m === 'image') document.querySelectorAll('.imgwrap img').forEach(
+      img => { if (!img.src) img.src = img.dataset.src; });
+  }
+  document.querySelectorAll('.modetab').forEach(t =>
+    t.addEventListener('click', () => setMode(t.dataset.mode)));
+
+  addEventListener('keydown', e => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const y = scrollY + 80;
+    const tops = slides.map(s => s.offsetTop);
+    let i = tops.findIndex(t => t > y + 4);
+    if (e.key === 'ArrowUp') i = Math.max(0, (i === -1 ? slides.length : i) - 2);
+    else if (i === -1) i = slides.length - 1;
+    slides[Math.max(0, Math.min(slides.length - 1, i))]
+      .scrollIntoView({ behavior: 'smooth' });
+  });
+
+  setMode('web');
+</script>
